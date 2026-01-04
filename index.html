@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>카드 QR 등록</title>
+<style>
+html,body{margin:0;padding:0;background:#000;color:#fff;height:100%;font-family:-apple-system;overflow:hidden}
+#camera{position:fixed;top:0;left:0;width:100vw;height:60vh;object-fit:cover}
+#cards{position:fixed;bottom:12vh;width:100%;display:flex;justify-content:center;gap:12px;z-index:2}
+.card{width:16vw;height:16vw;max-width:120px;max-height:120px;background:#333;border:3px dashed #777;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.card img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+#message{position:fixed;bottom:3vh;width:100%;text-align:center;font-size:1.3rem;z-index:2}
+.confetti{position:fixed;top:0;width:10px;height:10px;animation:fall 2s linear forwards;z-index:1}
+@keyframes fall{
+  0%{transform:translateY(-10vh) rotate(0deg);opacity:1}
+  100%{transform:translateY(110vh) rotate(360deg);opacity:0}
+}
+</style>
+</head>
+<body>
+
+<video id="camera" autoplay playsinline></video>
+
+<div id="cards">
+  <div class="card"></div>
+  <div class="card"></div>
+  <div class="card"></div>
+  <div class="card"></div>
+  <div class="card"></div>
+</div>
+
+<div id="message">등록된 카드의 QR만 인식됩니다</div>
+<canvas id="canvas" hidden></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr/dist/jsQR.js"></script>
+<script>
+const ALLOWED_QRS=[
+"https://example.com/yZbtZsn6",
+"https://example.com/8WlmX2RO",
+"https://example.com/heo9cgix",
+"https://example.com/FCtjnYDB",
+"https://example.com/IK3NNGfu"
+];
+const images=["card1.png","card2.png","card3.png","card4.png","card5.png"];
+const video=document.getElementById("camera");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const cards=document.querySelectorAll(".card");
+const msg=document.getElementById("message");
+let registered=new Set();
+let index=0;
+
+// 🎵 효과음
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSuccessSound(){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime+0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+1);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime+1);
+}
+
+navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"}}})
+.then(s=>{video.srcObject=s;requestAnimationFrame(scan)})
+.catch(()=>msg.textContent="카메라 권한 필요");
+
+function celebrate(){
+  playSuccessSound();
+  msg.textContent="🎉 탈출 성공! 🎉";
+  for(let i=0;i<80;i++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=Math.random()*100+"vw";
+    c.style.backgroundColor=`hsl(${Math.random()*360},100%,50%)`;
+    c.style.animationDuration=1.5+Math.random()*1.5+"s";
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(),3000);
+  }
+}
+
+function scan(){
+ if(video.readyState===video.HAVE_ENOUGH_DATA){
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const code=jsQR(img.data,canvas.width,canvas.height);
+  if(code){
+    const v=code.data;
+    if(ALLOWED_QRS.includes(v)&&!registered.has(v)){
+      registered.add(v);
+      const im=document.createElement("img");
+      im.src=images[index];
+      cards[index].appendChild(im);
+      index++;
+      if(index===5) celebrate();
+      else msg.textContent=`${index}/5 카드 등록됨`;
+    }
+  }
+ }
+ requestAnimationFrame(scan);
+}
+</script>
+</body>
+</html>
